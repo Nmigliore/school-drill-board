@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>School Drill Command Board</title>
+
+<style>
+
+body{
+font-family:Arial;
+text-align:center;
+background:#f0f0f0;
+}
+
+h2{
+margin-top:10px;
+}
+
+button{
+width:90%;
+padding:18px;
+margin:6px;
+font-size:18px;
+border-radius:10px;
+border:none;
+color:white;
+}
+
+.floor{
+background:#e74c3c;
+}
+
+.floor.cleared{
+background:#2ecc71;
+}
+
+.control{
+background:#34495e;
+}
+
+#report{
+background:white;
+padding:20px;
+margin:20px auto;
+max-width:650px;
+border-radius:8px;
+text-align:left;
+}
+
+select{
+padding:10px;
+font-size:16px;
+margin:10px;
+}
+
+.warning{
+color:red;
+font-weight:bold;
+}
+
+@media print{
+button,select{display:none;}
+body{background:white;}
+}
+
+</style>
+</head>
+
+<body>
+
+<h2>School Drill Command Board</h2>
+
+<select id="drillType">
+<option>Soft Lockdown</option>
+<option>Evacuation</option>
+<option>Shelter In Place</option>
+<option>Lockdown</option>
+</select>
+
+<div>
+<button class="control" onclick="startDrill()">Start Drill</button>
+<button class="control" onclick="allClear()">All Clear</button>
+<button class="control" onclick="generateReport()">Generate Report</button>
+<button class="control" onclick="saveDrill()">Save Drill</button>
+<button class="control" onclick="exportCSV()">Export CSV</button>
+<button class="control" onclick="window.print()">Print Report</button>
+</div>
+
+<div id="floors"></div>
+
+<div id="report"></div>
+
+<script>
+
+const floors=[
+"Floor 1 – New Building (School Safety Agent)",
+"Floor 1 – Old Building (Orit Foresta)",
+"PreK/K – New Wing (Amanda Paratore)",
+"Floor 2 – New Building (Lori Belcastro)",
+"Floor 2 – Old Building (Tara Yoo / Bonnie DeFina)",
+"Floor 3 – New Building (Rose Piccolo)",
+"Floor 3 – Old Building (Michelle Contreras)",
+"Floor 4 (Elizabeth Johnson / Denise Lavino)",
+"Floor 5 (Roxanne Bova)"
+];
+
+let times={};
+let startTime=null;
+let allClearTime=null;
+
+const container=document.getElementById("floors");
+
+floors.forEach(floor=>{
+let btn=document.createElement("button");
+btn.className="floor";
+btn.innerHTML=floor;
+btn.onclick=()=>clearFloor(btn,floor);
+container.appendChild(btn);
+});
+
+function startDrill(){
+
+startTime=new Date();
+times={};
+allClearTime=null;
+
+document.querySelectorAll(".floor").forEach(btn=>{
+btn.classList.remove("cleared");
+btn.innerHTML=btn.innerHTML.split("<br>")[0];
+});
+
+alert("Drill started at "+startTime.toLocaleTimeString());
+
+}
+
+function clearFloor(button,floor){
+
+if(!times[floor]){
+
+let time=new Date();
+times[floor]=time;
+
+button.classList.add("cleared");
+button.innerHTML=floor+"<br>✔ "+time.toLocaleTimeString();
+
+}
+
+}
+
+function allClear(){
+
+allClearTime=new Date();
+alert("All Clear recorded");
+
+}
+
+function generateReport(){
+
+let report="<h3>School Drill Report</h3>";
+
+let type=document.getElementById("drillType").value;
+
+report+="<b>Drill Type:</b> "+type+"<br>";
+
+if(startTime){
+report+="<b>Start Time:</b> "+startTime.toLocaleTimeString()+"<br><br>";
+}
+
+let missing=[];
+
+floors.forEach(floor=>{
+let t=times[floor];
+if(!t){missing.push(floor);}
+});
+
+report+="<b>Floor Clearance</b><br>";
+
+floors.forEach(floor=>{
+let t=times[floor];
+report+=floor+" — "+(t?t.toLocaleTimeString():"Not Cleared")+"<br>";
+});
+
+if(missing.length>0){
+
+report+="<br><div class='warning'>Warning: Floors Not Cleared</div>";
+
+missing.forEach(f=>{
+report+=f+"<br>";
+});
+
+}
+
+if(allClearTime){
+
+report+="<br><b>All Clear:</b> "+allClearTime.toLocaleTimeString();
+
+let total=(allClearTime-startTime)/1000;
+
+report+="<br><b>Total Clearance Time:</b> "+Math.floor(total/60)+" min "+(total%60)+" sec";
+
+}
+
+document.getElementById("report").innerHTML=report;
+
+}
+
+function saveDrill(){
+
+let history=JSON.parse(localStorage.getItem("drillHistory")||"[]");
+
+let drill={
+date:new Date().toLocaleDateString(),
+type:document.getElementById("drillType").value,
+start:startTime?startTime.toLocaleTimeString():"",
+allClear:allClearTime?allClearTime.toLocaleTimeString():"",
+floors:times
+};
+
+history.push(drill);
+
+localStorage.setItem("drillHistory",JSON.stringify(history));
+
+alert("Drill saved");
+
+}
+
+function exportCSV(){
+
+let drillType = document.getElementById("drillType").value;
+
+let date = new Date().toLocaleDateString();
+
+let start = startTime ? startTime.toLocaleTimeString() : "";
+let clear = allClearTime ? allClearTime.toLocaleTimeString() : "";
+
+let totalTime = "";
+
+if(startTime && allClearTime){
+let seconds = (allClearTime - startTime)/1000;
+let minutes = Math.floor(seconds/60);
+let remaining = Math.floor(seconds % 60);
+totalTime = minutes + " min " + remaining + " sec";
+}
+
+let csv = "Date,Drill Type,Start Time,All Clear,Total Time\n";
+csv += date + "," + drillType + "," + start + "," + clear + "," + totalTime + "\n\n";
+
+csv += "Floor,Time Cleared\n";
+
+floors.forEach(floor=>{
+
+let t = times[floor];
+let timeString = "";
+
+if(t){
+timeString = new Date(t).toLocaleTimeString();
+}
+
+csv += floor + "," + timeString + "\n";
+
+});
+
+let blob = new Blob([csv],{type:"text/csv"});
+let link = document.createElement("a");
+
+let filename = "drill_report_" + date.replace(/\//g,"-") + ".csv";
+
+link.href = URL.createObjectURL(blob);
+link.download = filename;
+
+link.click();
+
+}
+
+</script>
+
+</body>
+</html>
